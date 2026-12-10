@@ -80,7 +80,12 @@ polygons.
             names correspondsto the total_strategies and strategies_data outputs.
         polygon_comfort: The percent of the input data that are in each of the comfort
             or passive strategy polygons. Each number here corresponds to the names
-            in the polygon_names output above.
+            in the polygon_names output above. Note that, if "Active Heating" or
+            "Active Cooling" is plugged into the strategies_ input, the percentage
+            value that appears here is the percent of time that only the active
+            strategy operates (exclusive of all passive strategies). This is
+            different from the passive strategies, which are allowed to both
+            contribute comfort to the same set of conditions.
         polygon_data: A list of data collections or 0/1 values indicating whether each 
             of the data points on the psychrometric chart lies inside each of
             the comfort or a strategy polygons. Each data collection or here corresponds
@@ -99,7 +104,7 @@ polygons.
 
 ghenv.Component.Name = 'LB PMV Polygon'
 ghenv.Component.NickName = 'PMV Polygon'
-ghenv.Component.Message = '1.10.0'
+ghenv.Component.Message = '1.10.1'
 ghenv.Component.Category = 'Ladybug'
 ghenv.Component.SubCategory = '2 :: Visualize Data'
 ghenv.Component.AdditionalHelpFromDocStrings = '2'
@@ -133,6 +138,14 @@ def strategy_warning(polygon_name):
     print(msg)
 
 
+def solar_data_warning(polygon_name):
+    """Give a warning about a polygon not fitting on the chart."""
+    msg = 'In order to plot a "{}" polygon, solar_data_ ' \
+        'must be plugged into this component.'.format(polygon_name)
+    give_warning(ghenv.Component, msg)
+    print(msg)
+
+
 def process_polygon(polygon_name, polygon):
     """Process a strategy polygon that does not require any special treatment."""
     if polygon is not None:
@@ -153,6 +166,20 @@ def merge_polygon_data(poly_data):
         hr_val = 1 if 1 in hr_data else 0
         merged_values.append(hr_val)
     return merged_values
+
+
+def process_active_data(active_data, merged_passive_values):
+    """Create a data set for active strategies that excludes passive strategies."""
+    act_vals = active_data.values if isinstance(active_data, BaseCollection) else [active_data]
+    act_only_values = []
+    for act_val, pass_val in zip(act_vals, merged_passive_values):
+        ao_val = 1 if act_val == 1 and pass_val == 0 else 0
+        act_only_values.append(ao_val)
+    if isinstance(active_data, BaseCollection):
+        active_data.values = act_only_values
+    else:
+        active_data = act_only_values[0]
+    return active_data
 
 
 if all_required_inputs(ghenv.Component):
@@ -198,6 +225,7 @@ if all_required_inputs(ghenv.Component):
     # draw passive strategies if requested
     if len(strategies_) != 0:
         strategy_poly = []
+        bal_t = bal_temp if 'Capture Internal Heat' in strategies_ else None
         if 'Evaporative Cooling' in strategies_:
             ec_poly = poly_obj.evaporative_cooling_polygon()
             process_polygon('Evaporative Cooling', ec_poly)
@@ -223,12 +251,8 @@ if all_required_inputs(ghenv.Component):
         if 'Passive Solar Heating' in strategies_:
             p_name = 'Passive Solar Heating'
             if solar_data_ is None:
-                msg = 'In order to plot a "{}" polygon, solar_data_ ' \
-                    'must be plugged into this component.'.format(p_name)
-                print(msg)
-                give_warning(ghenv.Component, msg)
+                solar_data_warning(p_name)
             else:
-                bal_t = bal_temp if 'Capture Internal Heat' in strategies_ else None
                 dat, delta = poly_obj.evaluate_passive_solar(
                     solar_data_, solar_cap, tim_c, bal_t)
                 sol_poly = poly_obj.passive_solar_polygon(delta, bal_t)
@@ -239,8 +263,21 @@ if all_required_inputs(ghenv.Component):
                     polygon_data.append(dat)
                 else:
                     strategy_warning(p_name)
+        # merge the effect of all passive strategies so active ones are separate
+        merged_passive_vals = merge_polygon_data(polygon_data) \
+            if isinstance(polygon_data[0], BaseCollection) else polygon_data
+        if 'Active Heating' in strategies_:
+            aht_poly = poly_obj.active_heating_polygon(bal_t)
+            process_polygon('Active Heating', aht_poly)
+            if aht_poly is not None:
+                polygon_data[-1] = process_active_data(polygon_data[-1], merged_passive_vals)
+        if 'Active Cooling' in strategies_:
+            aclg_poly = poly_obj.active_cooling_polygon()
+            process_polygon('Active Cooling', aclg_poly)
+            if aclg_poly is not None:
+                polygon_data[-1] = process_active_data(polygon_data[-1], merged_passive_vals)
 
-    # compute total comfort values
+    # compute total comfort values from all strategies
     polygon_comfort = [dat.average * 100 for dat in polygon_data] if \
         isinstance(polygon_data[0], BaseCollection) else \
         [dat * 100 for dat in polygon_data]
@@ -251,3 +288,22 @@ if all_required_inputs(ghenv.Component):
     else:
         total_comf_data = 1 if sum(polygon_data) > 0 else 0
         total_comfort = total_comf_data * 100
+
+    # if shade was listed, find all of the hours where it might be necessary for comfort
+    if len(strategies_) != 0 and 'Shade' in strategies_:
+        if solar_data_ is None:
+                solar_data_warning('Shade')
+        else:
+            shade_line = poly_obj.shade_line(bal_t)
+            if shade_line is not None:
+                polygon_names.append('Shade')
+                strategy_poly.append(from_polyline2d_to_offset_brep([shade_line], offset, z))
+                dat = poly_obj.evaluate_shade(shade_line, solar_data_, total_comf_data)
+                dat = dat[0] if len(dat) == 1 else poly_obj.create_collection(dat, 'Shade')
+                polygon_data.append(dat)
+                if isinstance(polygon_data[0], BaseCollection):
+                    polygon_comfort.append(dat.average * 100)
+                else:
+                    polygon_comfort.append(dat * 100)
+            else:
+                strategy_warning('Shade')
