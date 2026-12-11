@@ -66,17 +66,22 @@ hours that the building keeps its "coolth".
         _solar_heat_cap_: A number representing the amount of outdoor solar flux (W/m2)
             that is needed to raise the temperature of the theoretical building by
             1 degree Celsius. The lower this number, the more efficiently the
-            space is able to absorb passive solar heat. The default assumes a
-            relatively small passively solar heated zone without much mass. A
-            higher number will be required the larger the space is and the more
-            mass that it has. (Default: 50 W/m2)
+            space is able to absorb passive solar heat and rise in temperature.
+            Lower numbers also increase the importance of shade given that
+            a quick rise in temperature from solar heat at times when it is
+            unwanted means shade is more valuable for keeping temperatures
+            in the desired range. The default assumes a relatively small passively
+            solar heated zone without much mass. A higher number will be required
+            the larger the space is and the more mass that it has. (Default: 50 W/m2)
         _time_constant_: A number that represents the amount of time in hours that a
             therortical building can passively maintain its temperature. This
             is used to determine how many hours a space can maintain a cool
             temperature after night flushing for the "Mass + Night Vent" polygon.
             It is also used to determine how many hours a space can store solar
-            radiation for the "Passive Solar Heating" polygon. The default
-            assumes a relatively well-isulated building with a thermal mass
+            radiation for the "Passive Solar Heating" polygon. It is also
+            used by the "Shade" strategy evaluation to determine how long
+            after the sun in a space has left can the desirabiliy of shade persist.
+            The default assumes a relatively well-isulated building with a thermal mass
             typical of most contemporary buildings. Higher mass buildings will
             be able to support a longer time constant. (Default: 8 hours).
 
@@ -88,7 +93,7 @@ hours that the building keeps its "coolth".
 
 ghenv.Component.Name = 'LB Passive Strategy Parameters'
 ghenv.Component.NickName = 'StrategyPar'
-ghenv.Component.Message = '1.10.0'
+ghenv.Component.Message = '1.10.1'
 ghenv.Component.Category = 'Ladybug'
 ghenv.Component.SubCategory = '4 :: Extra'
 ghenv.Component.AdditionalHelpFromDocStrings = '0'
