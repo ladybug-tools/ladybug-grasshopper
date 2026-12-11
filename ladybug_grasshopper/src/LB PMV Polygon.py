@@ -104,7 +104,7 @@ polygons.
 
 ghenv.Component.Name = 'LB PMV Polygon'
 ghenv.Component.NickName = 'PMV Polygon'
-ghenv.Component.Message = '1.10.1'
+ghenv.Component.Message = '1.10.2'
 ghenv.Component.Category = 'Ladybug'
 ghenv.Component.SubCategory = '2 :: Visualize Data'
 ghenv.Component.AdditionalHelpFromDocStrings = '2'
@@ -298,7 +298,9 @@ if all_required_inputs(ghenv.Component):
             if shade_line is not None:
                 polygon_names.append('Shade')
                 strategy_poly.append(from_polyline2d_to_offset_brep([shade_line], offset, z))
-                dat = poly_obj.evaluate_shade(shade_line, solar_data_, total_comf_data)
+                dat = poly_obj.evaluate_shade(
+                    shade_line, solar_data_, total_comf_data, solar_cap, tim_c, bal_t
+                )
                 dat = dat[0] if len(dat) == 1 else poly_obj.create_collection(dat, 'Shade')
                 polygon_data.append(dat)
                 if isinstance(polygon_data[0], BaseCollection):
