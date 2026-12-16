@@ -104,7 +104,7 @@ polygons.
 
 ghenv.Component.Name = 'LB PMV Polygon'
 ghenv.Component.NickName = 'PMV Polygon'
-ghenv.Component.Message = '1.10.3'
+ghenv.Component.Message = '1.10.4'
 ghenv.Component.Category = 'Ladybug'
 ghenv.Component.SubCategory = '2 :: Visualize Data'
 ghenv.Component.AdditionalHelpFromDocStrings = '2'
@@ -299,7 +299,7 @@ if all_required_inputs(ghenv.Component):
                 tcs = ('Capture Internal Heat', 'Mass + Night Vent', 'Passive Solar Heating')
                 tim_c = 1 if all(s not in strategies_ for s in tcs) else tim_c
                 polygon_names.append('Shade')
-                strategy_poly.append(from_polyline2d_to_offset_brep([shade_line], offset, z))
+                strategy_poly.append(from_polyline2d_to_offset_brep([shade_line], -offset, z))
                 dat = poly_obj.evaluate_shade(
                     shade_line, solar_data_, total_comf_data, solar_cap, tim_c, bal_t
                 )
